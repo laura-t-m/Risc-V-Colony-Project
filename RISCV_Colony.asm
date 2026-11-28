@@ -700,17 +700,35 @@ ret
 # Counts living cells in the visible 10 x 10 portion of a board.
 #
 # Arguments: 
-#	
+#	a0 = board's base address
 #
 # Returns:
-#	
+#	 a0 = population, from 0-100
 #
 # Modifies:
-#
+#   t0, t1, t2, t3, t4, t5
 #
 # ---------------------------------------------------------
 count_population:
+li t1, 0
+li t2, 1
 
+population_row_loop:
+li t3, 1
+
+population_column_loop:
+li t4, 12
+mul t4, t4, t2
+add t4, t4, t3
+add t4, a0, t4
+lbu t0, 0(t4)
+add t1, t1, t0
+addi t3, t3, 1
+li t5, 11
+blt t3, t5, population_column_loop
+addi t2, t2, 1
+blt t2, t5, population_row_loop
+mv a0, t1
 ret
 
 # ---------------------------------------------------------
