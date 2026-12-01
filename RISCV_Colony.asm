@@ -1,9 +1,14 @@
+.macro printNewline
+ li a0, 10  #ASCII for '\n'
+ li a7, 11  #Request system call 11 (print char)
+ ecall
+.end_macro
+
 #constants 
 .eqv BOARD_SIDE 12
 .eqv VISIBLE_SIDE 10
 .eqv BOARD_BYTES 144
 .eqv CELLS_TO_PLACE 12
-
 
 .data
 test_pattern:
@@ -25,6 +30,7 @@ invalid_prompt: .asciz "Invalid selection, try again.\n"
 selection_prompt: .asciz "Selection: "
 
 #Statistics 
+statistics_prompt: .asciz "Colony Statistics\n"
 generationNumber: .asciz "Generation: "
 currentPopulation: .asciz "Population: "
 largestPopulation: .asciz "Largest Population: "
@@ -67,17 +73,14 @@ main:
 menu_loop:
 
 #Display Menu
-    li a0, 10               #ASCII for '\n'
-    li a7, 11               #Request system call 11 (print char)
-    ecall
+                  
+    printNewline   #call macro
     
     la a0, title_prompt     #Load address of string to display
     li a7, 4                #Request system call 4 (print string)
     ecall                   #Perform the system call
     
-    li a0, 10               
-    li a7, 11               
-    ecall
+    printNewline
     
     la a0, loadTest_prompt 
     li a7, 4               
@@ -304,22 +307,12 @@ lb t4, 1(t0) # Load char for column (j) from next byte position
 addi a1, t3, -48 #row number
 addi a2, t4, -48 #column number
 
-#Add 1 to account for border padding
-#addi a1, t3, 1  #row number
-#addi a2, t4, 1 #column number
+
 
 lw a0, 4(sp) #retrieve address of board_b
 sw t0, 0(sp) #store pattern in stack
 call place_cell # call place cell
 
-#Calculate live cell position (t5) = base address + (i * column + j) * byte_size
-#mul t5, t3, t1   # t5 = i * columns  (rows to jump)
-
-#add t5, t5, t4   # t5 = t5 + j (elements to jump) 
-
-#Store live cell in calculated memory adress
-#add t5, a0, t5   #Combine base address to  calculated memory address  
-#sb t2, 0(t5)     #store 1 at position calculated
 
 lw t0, 0(sp) #retrieve pattern
 addi t0, t0, 2 #Update pointer to next pair 
@@ -463,7 +456,7 @@ place_cell:
         addi a1, a1, 1 #offset by 1 to skip border
 	addi a2, a2, 1 #offset by 1 to skip border
 	
-        mul t5, a1, t1   # t5 = i * columns  (rows to jump)
+        mul t5, a1, t0   # t5 = i * columns  (rows to jump)
         add t5, t5, a2   # t5 = t5 + j (elements to jump) 
         add t5, t5, t1   #base address + (...)
         
@@ -776,6 +769,56 @@ ret
 #
 #-
 display_statistics:
+
+printNewline
+
+la a0, statistics_prompt
+li a7,4
+ecall
+
+printNewline
+
+la a0, generationNumber
+li a7, 4
+ecall
+
+#li a0, ...
+printNewline
+
+la a0, currentPopulation
+li a7, 4
+ecall
+
+#li a0, ...
+printNewline
+
+la a0, largestPopulation
+li a7, 4
+ecall
+
+#li a0, ...
+printNewline
+
+la a0, generationsCompleted
+li a7, 4
+ecall
+
+#li a0, ...
+printNewline
+
+la a0, currentScore
+li a7, 4
+ecall
+
+#li a0, ...
+printNewline
+
+la a0, colonyStatus
+li a7, 4
+ecall
+
+#li a0, ...
+printNewline
 
 ret
    
