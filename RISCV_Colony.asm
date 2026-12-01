@@ -39,6 +39,9 @@ row_prompt: .asciz "Row (0-9): "
 column_prompt: .asciz "Column (0-9): "
 invalid_coordinate_msg: .asciz "Row or Column Range Invalid. Try again\n"
 invalid_occupied_msg: .asciz "Position Choosen is Already Occupied. Try again\n"
+
+#Extra 
+boardCleared_msg: .asciz "Boards Cleared\n"
 .text
 .globl main
 
@@ -59,7 +62,7 @@ invalid_occupied_msg: .asciz "Position Choosen is Already Occupied. Try again\n"
 #     none
 # ---------------------------------------------------------
 main:
-    call clear_board #clear board/clear colony 
+    call reset_colony #clear board/clear colony 
 
 menu_loop:
 
@@ -153,6 +156,10 @@ clearBoard:
    li t0, 5
    bne t0, a0, displayStatistics
    
+   la a0, board_a
+   call clear_board
+   
+   la a0, board_b
    call clear_board
      
    j menu_loop
@@ -178,35 +185,54 @@ invalid:
    j menu_loop
 
 # ---------------------------------------------------------
-# reset_colony #NOT NEEDED (?) Instead use just Clear Board
+# reset_colony 
 # Clears both boards, selects board_a as current, selects board_b
 # as next, and resets all statistics.
 #
-# Arguments: 
+# Arguments: none
 #
 #
-# Returns: 
+# Returns: returns board_a as current (in a0), selects board_b as next (in a1)
 #
 #
-# Modifies: 
+# Modifies: a0-a1
 #
 #
 # ---------------------------------------------------------
 reset_colony:
 
+addi sp, sp, -16
+sw ra, 12(sp)
+
+# Take the memory address of  board_a and board_b  and call clear_board
+la a0, board_a
+call clear_board
+
+la a0, board_b
+call clear_board
+
+# Select board_a as current (in a0), selects board_b as next (in a1)
+la a0, board_a 
+la a1, board_b
+
+reset_statistics:
+# resets all statistics
+ 
+lw ra, 12(sp)
+addi sp, sp, 16 
 
 ret
 
 # ---------------------------------------------------------
 # clear_board
-# Clears both boards (Sets all 144 byte locations in one 12 x 12 board to zero)
+# Sets all 144 byte locations in one 12 x 12 board to zero
 # selects board_a as current, selects board_b as next
 # resets all statistics.
 #
-# Arguments:  none
+# Arguments:  a0 (board address)
 #
 #
-# Returns: a0 (Current Board/Board_a), a1 (Next Board/Board_b)
+# Returns: a0 (cleared board)
 #
 #
 # Modifies: a0-a1 , t0
@@ -214,36 +240,26 @@ ret
 #
 # ---------------------------------------------------------
 clear_board:
-	# Take the memory address of  board_a and board_b
-	la a0, board_a
-	la a1, board_b
-	
+        mv t0, a0
+        
 	# Counter until there are no more bytes remaining
-	li t0, 144
+	li t1, 144
        
 clear_boards_loop:
-        
+                       
 	# Stores zero into the first memory address
-	sb zero, 0(a0)
-	sb zero,0(a1)
-	
-	# Advance the memory addreess by one byte
-	addi a0, a0, 1
-	addi a1, a1, 1
-	
+	sb zero, 0(t0)
+			
+	# Advance the memory address by one byte
+	addi t0, t0, 1
+
 	# Update the counter
-	addi t0, t0, -1
+	addi t1, t1, -1
+	
 	# Loops until it reaches 0
-	bnez t0, clear_boards_loop
+	bnez t1, clear_boards_loop
 
-clear_statistics:
-# resets all statistics
-
-clear_done:
-# selects board_a as current, selects board_b as next
-     
-        
-	ret
+ret
 
 # ---------------------------------------------------------
 # load_test_pattern
@@ -265,44 +281,54 @@ load_test_pattern:
 addi sp, sp, -16
 sw ra, 12(sp)
 
-#clears colony/board: Receives board_a in a0 and board_b in a1
-call clear_board 
+#Clear colony - Receives board_a in a0 and board_b in a1
+call reset_colony
+sw a0, 8(sp)
+sw a1, 4(sp)
 
 #load base addres of the test pattern string 
 la t0, test_pattern 
 
 li t1, 12 # t1 = total columns (12 per row)
-li t2, 1  # t2 = value representing a live cell - 1
+#li t2, 1  # t2 = value representing a live cell - 1
 
 
 #To decode - Think of string in 12 pairs of char, x (i), y (j), pairs
 while:
 lb t3, 0(t0)  # Load char for row (i) and check for null terminator
-beqz t3, done # Stop loop if hit null terminator = 0 (ASCII for null terminator)
+beqz t3, done_loadPattern # Stop loop if hit null terminator = 0 (ASCII for null terminator)
 
 lb t4, 1(t0) # Load char for column (j) from next byte position
 
 #Convert ASCII chars of string into integers, subtract 48 ( char '0' = ASCII 48)
-addi t3, t3, -48
-addi t4, t4, -48 
+addi a1, t3, -48 #row number
+addi a2, t4, -48 #column number
 
 #Add 1 to account for border padding
-addi t3, t3, 1
-addi t4, t4, 1
+#addi a1, t3, 1  #row number
+#addi a2, t4, 1 #column number
+
+lw a0, 4(sp) #retrieve address of board_b
+sw t0, 0(sp) #store pattern in stack
+call place_cell # call place cell
 
 #Calculate live cell position (t5) = base address + (i * column + j) * byte_size
-mul t5, t3, t1   # t5 = i * columns  (rows to jump)
+#mul t5, t3, t1   # t5 = i * columns  (rows to jump)
 
-add t5, t5, t4   # t5 = t5 + j (elements to jump) 
+#add t5, t5, t4   # t5 = t5 + j (elements to jump) 
 
 #Store live cell in calculated memory adress
-add t5, a0, t5   #Combine base address to  calculated memory address  
-sb t2, 0(t5)     #store 1 at position calculated
+#add t5, a0, t5   #Combine base address to  calculated memory address  
+#sb t2, 0(t5)     #store 1 at position calculated
 
+lw t0, 0(sp) #retrieve pattern
 addi t0, t0, 2 #Update pointer to next pair 
 j while
 
-done: 
+done_loadPattern: 
+#Make board_b the current board (in a0), and board_a as next (in a1) 
+lw a1, 8(sp) #a0 already contains board_b, just retrieve board_a from stack into a1
+
 #Restire registers and Shrink stack
 lw ra, 12(sp)
 addi sp, sp, 16
@@ -328,12 +354,13 @@ create_colony:
 addi sp, sp, -16
 sw ra, 12(sp)
 
-call clear_board #Clears boards - returns board_a in a0 and board_b in a1
+#Clear colony - Receives board_a in a0 and board_b in a1
+call reset_colony
 sw a0, 8(sp)
 sw a1, 4(sp)
 
 li t0, 12 #living cell limit
-li t1, 0 #living cell count
+li t1, 1 #living cell count
 
 request_coordinates:
 	bgt t1, t0, done_requests
@@ -375,28 +402,28 @@ request_coordinates:
 	li a7, 11
 	ecall 
 	
-	mv a2, t2 #a2 holds row number
-	mv a3, t3 #a3 holds column number
-	lw a1, 4(sp) #restore address of board_b
+	mv a1, t2 #a1 holds row number
+	mv a2, t3 #a2 holds column number
+	lw a0, 4(sp) #restore address of board_b
+	sw t1, 0(sp)
 	call place_cell
+	
+	lw t1,0(sp)
 	
 	#ERROR - Try again if position occupied or row/column invalid
 	li t4, -1
-	beq a0, t4, request_coordinates
+	beq a1, t4, request_coordinates
+	
 	
 	#Only count as one of the 12 placed cells if placed successfully
 	addi t1, t1, 1
 	j request_coordinates
        
 done_requests:
-#Restore value from stack
-lw a0, 8(sp)
-
-#Copy Cell's location from board_b to board_a
-mv t0, a1
-mv a1, a0
-mv a0, t0
-
+#retrieve from stack and make board_b current board (in a0), and board_a next board (in a1)
+lw t1, 0(sp)
+lw a0, 4(sp)
+lw a1, 8(sp) 
 lw ra, 12(sp)
 addi sp, sp 16
 ret
@@ -406,10 +433,10 @@ ret
 # Validates a visible row and column and places one living byte
 # if the requested location is valid and currently empty.
 #
-# Arguments:  a1 (board_b), a2 (row number), a3 (column number)
+# Arguments:  a0 (board_b), a1 (row number), a2 (column number)
 #	
 #
-# Returns: a1(modified_board), a0 (place cell status)
+# Returns: a0(modified_board), a1 (place cell status)
 #	
 #
 # Modifies: a0-a3, t0-t6
@@ -417,36 +444,38 @@ ret
 #
 # ---------------------------------------------------------
 place_cell:
+        mv t1, a0
 	li t0, 12 #column/row amount
 	li t2, 0 #lower range bound
         li t3, 9 #upper range bound
         li t4, 1 #Live cell Value
         
 	#Check range for row
+	bgt a1, t3, invalid_coordinate
+	blt a1, t2, invalid_coordinate
+	
+        #Check range for column
 	bgt a2, t3, invalid_coordinate
 	blt a2, t2, invalid_coordinate
 	
-        #Check range for column
-	bgt a3, t3, invalid_coordinate
-	blt a3, t2, invalid_coordinate
+	#Calculate Position of Cell (t5) = base address + (i * column + j) * type_size
 	
-	#Calculate Position of Cell (t5) = base address + (i * column + j) * byte_size
+        addi a1, a1, 1 #offset by 1 to skip border
+	addi a2, a2, 1 #offset by 1 to skip border
 	
-        addi a2, a2, 1 #offset by 1 to skip border
-	addi a3, a3, 1 #offset by 1 to skip border
-	
-        mul t5, a2, t0   # t5 = i * columns  (rows to jump)
-        add t5, t5, a3   # t5 = t5 + j (elements to jump) 
-        add t5, t5, a1   #base address + (...)
+        mul t5, a1, t1   # t5 = i * columns  (rows to jump)
+        add t5, t5, a2   # t5 = t5 + j (elements to jump) 
+        add t5, t5, t1   #base address + (...)
         
         #Check address occupation status - If equal to 1 (occupied)
         lb t6, 0(t5)
-        beq t6, t4, invalid_coordinate 
+        beq t6, t4, occupied_position
         
         #Place Live Cell in position
         sb t4, 0(t5)
+        
 done_placing_cell:
-        li a0, 0
+        li a1, 0
 	ret
 
 #Coordinate for Row or Column Outside of range 0-9
@@ -455,7 +484,7 @@ invalid_coordinate:
        li a7, 4
        ecall
 
-       li a0, -1 #flag error/invalid
+       li a1, -1 #flag error/invalid
        ret
 
 occupied_position:
@@ -463,7 +492,7 @@ occupied_position:
        li a7, 4
        ecall
        
-       li a0, -1 #flag error/invalid
+       li a1, -1 #flag error/invalid
        ret
        
 
@@ -737,7 +766,7 @@ ret
 # generations, score, and alive or extinct status.
 # --------------------------------------------------------
 #
-# Arguments: 
+# Arguments:  
 #	
 #
 # Returns:
