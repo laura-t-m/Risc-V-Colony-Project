@@ -28,10 +28,13 @@ displayStatistics_prompt: .asciz "6. Display statistics.\n"
 quit_prompt: .asciz "0. Quit\n"
 invalid_prompt: .asciz "Invalid selection, try again.\n"
 selection_prompt: .asciz "Selection: "
+generation_count_prompt:  .asciz "Number of generations (1-100): "
+simulation_extinct_msg: .asciz "Population = 0, gone extinct. \n"
 
 #Statistics 
 statistics_prompt: .asciz "Colony Statistics\n"
 generationNumber: .asciz "Generation: "
+gen_count: .word 0
 currentPopulation: .asciz "Population: "
 largestPopulation: .asciz "Largest Population: "
 generationsCompleted: .asciz "Generations Completed: "
@@ -505,7 +508,73 @@ occupied_position:
 #
 # ---------------------------------------------------------
 run_simulation:
+addi sp, sp, -16
+sw s2, 0(sp)
+sw ra, 4(sp)
+sw s0, 8(sp)
+sw s1, 12(sp)
+mv s1, a1
+mv s0, a0
+simulation_prompt:
+la a0, generation_count_prompt
+li a7, 4
+ecall
+li a7, 5
+ecall
+li t0, 1
+blt a0, t0, simulation_input_invalid
+li t0, 100
+bgt a0, t0, simulation_input_invalid
+mv s2, a0
+j simulation_start
 
+simulation_input_invalid:
+la a0, invalid_prompt
+li a7, 4
+ecall
+j simulation_prompt
+
+simulation_start:
+mv a0, s0
+call count_population
+beqz a0, simulation_dead
+
+simulation_loop:
+mv a0, s0
+mv a1, s1
+call calculate_generation
+mv t0, s0
+mv s0, s1
+mv s1, t0
+mv a0, s0
+call count_population
+addi s2, s2, -1
+la t0, gen_count
+lw t1, 0(t0)
+addi t1, t1, 1
+sw t1, 0(t0)
+beqz a0, simulation_dead
+bnez s2, simulation_loop
+j simulation_finished
+
+simulation_dead:
+la a0, simulation_extinct_msg
+li a7, 4
+ecall
+
+simulation_finished:
+mv a0, s0
+call count_population
+mv a2, a0
+mv a0, s0
+la t0, gen_count
+lw a1, 0(t0)
+call display_board
+lw s2, 0(sp)
+lw ra, 4(sp)
+lw s0, 8(sp)
+lw s1, 12(sp)
+addi sp, sp, 16
 ret
 
 # ---------------------------------------------------------
