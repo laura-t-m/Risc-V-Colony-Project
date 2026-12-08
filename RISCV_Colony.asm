@@ -4,6 +4,13 @@
  ecall
 .end_macro
 
+
+.macro printString (%label) 
+ la a0, %label     #Load address of string to display
+ li a7, 4          #Request system call 4 (print string)
+ ecall             #Perform the system call
+.end_macro
+
 #constants
 .eqv BOARD_SIDE 12
 .eqv VISIBLE_SIDE 10
@@ -58,7 +65,10 @@ invalid_coordinate_msg: .asciz "Row or Column Range Invalid. Try again\n"
 invalid_occupied_msg: .asciz "Position Choosen is Already Occupied. Try again\n"
 
 #Extra
-boardCleared_msg: .asciz "Boards Cleared\n"
+boardsCleared_msg: .asciz "Boards Cleared\n"
+patternLoaded_msg: .asciz "Pattern Loaded\n"
+colonyCreated_msg: .asciz "Colony Created\n"
+
 .text
 .globl main
 
@@ -79,82 +89,65 @@ boardCleared_msg: .asciz "Boards Cleared\n"
 #     none
 # ---------------------------------------------------------
 main:
-    call reset_colony
-		la t0, current_board_ptr
-		sw a0, 0(t0)
-		la t0, next_board_ptr
-		sw a1, 0(t0)
+  call reset_colony
+     la t0, current_board_ptr
+     sw a0, 0(t0)
+     la t0, next_board_ptr
+     sw a1, 0(t0)
 
 menu_loop:
 
 #Display Menu
 
-    printNewline   #call macro
+  printNewline   #call macro
+  
+  printString(title_prompt)
 
-    la a0, title_prompt     #Load address of string to display
-    li a7, 4                #Request system call 4 (print string)
-    ecall                   #Perform the system call
+  printNewline
 
-    printNewline
+  printString(loadTest_prompt)
+  
+  printString(createColony_prompt)
+   
+  printString(runSimulation_prompt)
+  
+  printString(displayBoard_prompt)
+  
+  printString(clearBoard_prompt)
+  
+  printString(displayStatistics_prompt)
+  
+  printString(quit_prompt)
 
-    la a0, loadTest_prompt
-    li a7, 4
-    ecall
+  printNewline
 
-    la a0, createColony_prompt
-    li a7, 4
-    ecall
+  printString(selection_prompt)
 
-    la a0, runSimulation_prompt
-    li a7, 4
-    ecall
-
-    la a0, displayBoard_prompt
-    li a7,4
-    ecall
-
-    la a0, clearBoard_prompt
-    li a7,4
-    ecall
-
-    la a0, displayStatistics_prompt
-    li a7,4
-    ecall
-
-    la a0, quit_prompt
-    li a7,4
-    ecall
-
-    li a0, 10
-    li a7, 11
-    ecall
-
-    la a0, selection_prompt
-    li a7, 4
-    ecall
-
+ 
 #Take input
-    li a7, 5           #Resquest System call 5 (Read integer)
-    ecall              #Perform System call - Program pauses until ENTER is pressed
+  li a7, 5           #Resquest System call 5 (Read integer)
+  ecall              #Perform System call - Program pauses until ENTER is pressed
 
     #input (integer) is returned in a0
-
-#Call routine based on selection int
+  #Call routine based on selection int
 
 loadTest:
     li t0, 1                    #save prompt value
     bne t0, a0, createColony    #compare prompt value with selection value - If !=, branch to next menu option & repeat
 
     call load_test_pattern      #if =, call routine
-		la t0, current_board_ptr
-	  la t1, next_board_ptr
-	  sw a0, 0(t0)
-	  sw a1, 0(t1)
-		call count_population
-		la t0, population_count
+    la t0, current_board_ptr
+    la t1, next_board_ptr
     sw a0, 0(t0)
-		la t0, largest_pop_count
+    sw a1, 0(t1)
+    
+    call count_population
+    la t0, population_count
     sw a0, 0(t0)
+    la t0, largest_pop_count
+    sw a0, 0(t0)
+    
+    printString(patternLoaded_msg)
     j menu_loop                 #Jump back to menu loop -> Display menu again
 
 createColony:
@@ -162,53 +155,60 @@ createColony:
    bne t0, a0, runSimulation
 
    call create_colony
-	 	la t0, current_board_ptr
-	  la t1, next_board_ptr
-	  sw a0, 0(t0)
-	  sw a1, 0(t1)
-		call count_population
-		la t0, population_count
-    sw a0, 0(t0)
-		la t0, largest_pop_count
-    sw a0, 0(t0)
+   la t0, current_board_ptr
+   la t1, next_board_ptr
+   sw a0, 0(t0)
+   sw a1, 0(t1)
+   
+   call count_population
+   la t0, population_count
+   sw a0, 0(t0)
+   la t0, largest_pop_count
+   sw a0, 0(t0)
+   
+   printString(colonyCreated_msg)
    j menu_loop
 
 runSimulation:
    li t0, 3
    bne t0, a0, displayBoard
+   
    la t0, current_board_ptr
    lw a0, 0(t0)
-	 la t1, next_board_ptr
-	 lw a1, 0(t1)
+   la t1, next_board_ptr
+   lw a1, 0(t1)
    call run_simulation
-	 la t0, current_board_ptr
-	 la t1, next_board_ptr
-	 sw a0, 0(t0)
-	 sw a1, 0(t1)
+   la t0, current_board_ptr
+   la t1, next_board_ptr
+   sw a0, 0(t0)
+   sw a1, 0(t1)
    j menu_loop
 
 displayBoard:
    li t0, 4
    bne t0, a0, clearBoard
-	 la t0, current_board_ptr
-	 lw a0, 0(t0)
-	 la t1, gen_count
-	 lw a1, 0(t1)
-	 la t2, population_count
- 	 lw a2, 0(t2)
+   
+   la t0, current_board_ptr
+   lw a0, 0(t0)
+   la t1, gen_count
+   lw a1, 0(t1)
+   la t2, population_count
+   lw a2, 0(t2)
    call display_board
+   
    j menu_loop
 
 clearBoard:
    li t0, 5
    bne t0, a0, displayStatistics
 
-	 call reset_colony
-	 la t0, current_board_ptr
-	 la t1, next_board_ptr
-	 sw a0, 0(t0)
-	 sw a1, 0(t1)
-
+   call reset_colony
+   la t0, current_board_ptr
+   la t1, next_board_ptr
+   sw a0, 0(t0)
+   sw a1, 0(t1)
+    
+   printString(boardsCleared_msg)
    j menu_loop
 
 displayStatistics:
@@ -225,11 +225,9 @@ quit:
    j exit
 
 invalid:
-   la, a0, invalid_prompt
-   li a7, 4
-   ecall
 
-   j menu_loop
+  printString(invalid_prompt)
+  j menu_loop
 
 # ---------------------------------------------------------
 # reset_colony
@@ -248,36 +246,38 @@ invalid:
 # ---------------------------------------------------------
 reset_colony:
 
-addi sp, sp, -16
-sw ra, 12(sp)
+ addi sp, sp, -16
+ sw ra, 12(sp)
 
-# Take the memory address of  board_a and board_b  and call clear_board
-la a0, board_a
-call clear_board
+ # Take the memory address of  board_a and board_b  and call clear_board
+ la a0, board_a
+ call clear_board
 
-la a0, board_b
-call clear_board
+ la a0, board_b
+ call clear_board
 
-# Select board_a as current (in a0), selects board_b as next (in a1)
-la a0, board_a
-la a1, board_b
+ # Select board_a as current (in a0), selects board_b as next (in a1)
+ la a0, board_a
+ la a1, board_b
 
-reset_statistics:
-# resets all statistics
-la t0, gen_count
-sw zero, 0(t0)
-la t0, score_count
-sw zero, 0(t0)
-la t0, population_count
-sw zero, 0(t0)
-la t0, largest_pop_count
-sw zero, 0(t0)
-la t0, survival_bonus_awarded
-sw zero, 0(t0)
-lw ra, 12(sp)
-addi sp, sp, 16
+ reset_statistics:
+ # resets all statistics
+ la t0, gen_count
+ sw zero, 0(t0)
+ la t0, score_count
+ sw zero, 0(t0)
+ la t0, population_count
+ sw zero, 0(t0)
+ la t0, largest_pop_count
+ sw zero, 0(t0)
+ la t0, survival_bonus_awarded
+ sw zero, 0(t0)
 
-ret
+ 
+ lw ra, 12(sp)
+ addi sp, sp, 16
+
+ ret
 
 # ---------------------------------------------------------
 # clear_board
@@ -296,26 +296,25 @@ ret
 #
 # ---------------------------------------------------------
 clear_board:
-        mv t0, a0
+  mv t0, a0
+  
+  # Counter until there are no more bytes remaining
+  li t1, 144
 
-	# Counter until there are no more bytes remaining
-	li t1, 144
+  clear_boards_loop:
+   # Stores zero into the first memory address
+   sb zero, 0(t0)
+ 
+   # Advance the memory address by one byte
+   addi t0, t0, 1
 
-clear_boards_loop:
+   # Update the counter
+   addi t1, t1, -1
 
-	# Stores zero into the first memory address
-	sb zero, 0(t0)
+   # Loops until it reaches 0
+   bnez t1, clear_boards_loop
 
-	# Advance the memory address by one byte
-	addi t0, t0, 1
-
-	# Update the counter
-	addi t1, t1, -1
-
-	# Loops until it reaches 0
-	bnez t1, clear_boards_loop
-
-ret
+ ret
 
 # ---------------------------------------------------------
 # load_test_pattern
@@ -329,17 +328,18 @@ ret
 #	a0
 #
 # Modifies:
-#      a0, t0-t5
+#      a0, t0-t5, sp, ra
 #
 # ---------------------------------------------------------
-load_test_pattern:
-#Expand stack, store registers
-addi sp, sp, -16
-sw ra, 12(sp)
 
-#Clear colony - Receives board_a in a0 and board_b in a1
-call reset_colony
-sw a0, 8(sp)
+load_test_pattern:
+ #Expand stack, store registers
+ addi sp, sp, -16
+ sw ra, 12(sp)
+
+ #Clear colony - Receives board_a in a0 and board_b in a1
+ call reset_colony
+ sw a0, 8(sp)
 sw a1, 4(sp)
 
 #load base addres of the test pattern string
@@ -392,7 +392,7 @@ ret
 # Returns:
 #	a0 (board_a/current colony)
 #
-# Modifies:
+# Modifies: a0, a1, a7, t0-t4, sp, ra
 #
 #
 # ---------------------------------------------------------
@@ -485,7 +485,7 @@ ret
 # Returns: a0(modified_board), a1 (place cell status)
 #
 #
-# Modifies: a0-a3, t0-t6
+# Modifies: a0-a3, a7, t0-t6
 #
 #
 # ---------------------------------------------------------
@@ -879,13 +879,13 @@ ret
 # Counts living cells in the visible 10 x 10 portion of a board.
 #
 # Arguments:
-#	a0 = board's base address
+#	 a0 = board's base address
 #
 # Returns:
 #	 a0 = population, from 0-100
 #
 # Modifies:
-#   t0, t1, t2, t3, t4, t5
+#        t0, t1, t2, t3, t4, t5
 #
 # ---------------------------------------------------------
 count_population:
@@ -916,13 +916,13 @@ ret
 # generations, score, and alive or extinct status.
 # --------------------------------------------------------
 #
-# Arguments:
+# Arguments: none
 #
 #
-# Returns:
+# Returns: none
 #
 #
-# Modifies:
+# Modifies: a0, a7, 
 #
 #-
 display_statistics:
@@ -939,42 +939,60 @@ la a0, generationNumber
 li a7, 4
 ecall
 
-#li a0, ...
+la a0, gen_count
+li a7, 1
+ecall
+
 printNewline
 
 la a0, currentPopulation
 li a7, 4
 ecall
 
-#li a0, ...
+la a0, population_count
+li a7, 1
+ecall
+
 printNewline
 
 la a0, largestPopulation
 li a7, 4
 ecall
 
-#li a0, ...
+la a0, largest_pop_count
+li a7, 1
+ecall
+
 printNewline
 
 la a0, generationsCompleted
 li a7, 4
 ecall
 
-#li a0, ...
+#la a0, 
+#li a7, 1
+#ecall
+
 printNewline
 
 la a0, currentScore
 li a7, 4
 ecall
 
-#li a0, ...
+la a0, score_count
+li a7, 1
+ecall
+
 printNewline
 
 la a0, colonyStatus
 li a7, 4
 ecall
 
-#li a0, ...
+#la a0, 
+#li a7, 4
+#ecall
+
 printNewline
 
 ret
