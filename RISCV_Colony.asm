@@ -229,8 +229,8 @@ ret
 # and the visible 10 x 10 portion of a board.
 # ---------------------------------------------------------
 display_board:
-	# I need to move the memory address into t0 so I can use a0 in environment calls
-	mv t0, a0
+	# Load the current board
+	la t0, board_b
 	
 	# Generation header
 	la a0, generationNumber
