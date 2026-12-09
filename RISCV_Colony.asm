@@ -671,25 +671,21 @@ ret
 # and the visible 10 x 10 portion of a board.
 #
 # Arguments:
-#
+# a0 = address of the current board
+# a1 = current generation number
+# a2 = current population
 #
 # Returns:
-#
+# nothing
 #
 # Modifies:
-#
+# a0, a7, t0, t1, t2, t3
 #
 # ---------------------------------------------------------
 display_board:
-<<<<<<< HEAD
-	# Load the current board
-	la t0, board_b
-	
-=======
 	# I need to move the memory address into t0 so I can use a0 in environment calls
 	mv t0, a0
 
->>>>>>> origin/main
 	# Generation header
 	la a0, generationNumber
 	li a7, 4
