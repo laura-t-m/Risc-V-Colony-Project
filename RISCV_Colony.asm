@@ -5,7 +5,7 @@
 .end_macro
 
 
-.macro printString (%label) 
+.macro printString (%label)
  la a0, %label     #Load address of string to display
  li a7, 4          #Request system call 4 (print string)
  ecall             #Perform the system call
@@ -100,30 +100,30 @@ menu_loop:
 #Display Menu
 
   printNewline   #call macro
-  
+
   printString(title_prompt)
 
   printNewline
 
   printString(loadTest_prompt)
-  
+
   printString(createColony_prompt)
-   
+
   printString(runSimulation_prompt)
-  
+
   printString(displayBoard_prompt)
-  
+
   printString(clearBoard_prompt)
-  
+
   printString(displayStatistics_prompt)
-  
+
   printString(quit_prompt)
 
   printNewline
 
   printString(selection_prompt)
 
- 
+
 #Take input
   li a7, 5           #Resquest System call 5 (Read integer)
   ecall              #Perform System call - Program pauses until ENTER is pressed
@@ -140,13 +140,13 @@ loadTest:
     la t1, next_board_ptr
     sw a0, 0(t0)
     sw a1, 0(t1)
-    
+
     call count_population
     la t0, population_count
     sw a0, 0(t0)
     la t0, largest_pop_count
     sw a0, 0(t0)
-    
+
     printString(patternLoaded_msg)
     j menu_loop                 #Jump back to menu loop -> Display menu again
 
@@ -159,20 +159,20 @@ createColony:
    la t1, next_board_ptr
    sw a0, 0(t0)
    sw a1, 0(t1)
-   
+
    call count_population
    la t0, population_count
    sw a0, 0(t0)
    la t0, largest_pop_count
    sw a0, 0(t0)
-   
+
    printString(colonyCreated_msg)
    j menu_loop
 
 runSimulation:
    li t0, 3
    bne t0, a0, displayBoard
-   
+
    la t0, current_board_ptr
    lw a0, 0(t0)
    la t1, next_board_ptr
@@ -187,7 +187,7 @@ runSimulation:
 displayBoard:
    li t0, 4
    bne t0, a0, clearBoard
-   
+
    la t0, current_board_ptr
    lw a0, 0(t0)
    la t1, gen_count
@@ -195,7 +195,7 @@ displayBoard:
    la t2, population_count
    lw a2, 0(t2)
    call display_board
-   
+
    j menu_loop
 
 clearBoard:
@@ -207,7 +207,7 @@ clearBoard:
    la t1, next_board_ptr
    sw a0, 0(t0)
    sw a1, 0(t1)
-    
+
    printString(boardsCleared_msg)
    j menu_loop
 
@@ -273,7 +273,7 @@ reset_colony:
  la t0, survival_bonus_awarded
  sw zero, 0(t0)
 
- 
+
  lw ra, 12(sp)
  addi sp, sp, 16
 
@@ -297,14 +297,14 @@ reset_colony:
 # ---------------------------------------------------------
 clear_board:
   mv t0, a0
-  
+
   # Counter until there are no more bytes remaining
   li t1, 144
 
   clear_boards_loop:
    # Stores zero into the first memory address
    sb zero, 0(t0)
- 
+
    # Advance the memory address by one byte
    addi t0, t0, 1
 
@@ -922,7 +922,7 @@ ret
 # Returns: none
 #
 #
-# Modifies: a0, a7, 
+# Modifies: a0, a7,
 #
 #-
 display_statistics:
@@ -939,7 +939,8 @@ la a0, generationNumber
 li a7, 4
 ecall
 
-la a0, gen_count
+la t0, gen_count
+lw a0, 0(t0)
 li a7, 1
 ecall
 
@@ -949,7 +950,8 @@ la a0, currentPopulation
 li a7, 4
 ecall
 
-la a0, population_count
+la t0, population_count
+lw a0, 0(t0)
 li a7, 1
 ecall
 
@@ -959,7 +961,8 @@ la a0, largestPopulation
 li a7, 4
 ecall
 
-la a0, largest_pop_count
+la t0, largest_pop_count
+lw a0, 0(t0)
 li a7, 1
 ecall
 
@@ -969,7 +972,7 @@ la a0, generationsCompleted
 li a7, 4
 ecall
 
-#la a0, 
+#la a0,
 #li a7, 1
 #ecall
 
@@ -979,7 +982,8 @@ la a0, currentScore
 li a7, 4
 ecall
 
-la a0, score_count
+la t0, score_count
+lw a0, 0(t0)
 li a7, 1
 ecall
 
@@ -989,7 +993,7 @@ la a0, colonyStatus
 li a7, 4
 ecall
 
-#la a0, 
+#la a0,
 #li a7, 4
 #ecall
 
