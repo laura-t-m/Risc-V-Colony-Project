@@ -761,21 +761,21 @@ next_cell:
 # count_neighbors
 # Counts the eight living cells surrounding one visible cell.
 # The invisible border makes all eight byte addresses valid.
+#call a0 as current cell address and then we count| top left(-13) | top middle(-12) | top right(-11)
+#                                                  | left(-1)      | current(a0)     | right(1)
+#                                                  | bot left(11)  | bot mid(12)     | bot right(13)
 #
-# Arguments: a0 = address of current board
+# Arguments: a0 = address of the visible cell being examined 
 #
 #
-# Returns:  a0 = number of living cells surround the given cell
+# Returns:  a0 = number of living neighbors, from 0 through 8
 #
 #
 # Modifies: a0-a1, t0
+# Does not modify board memory
 #
-#
+# No stack frame changes.
 # ---------------------------------------------------------
-# call a0 as current cell address and then we count| top left(-13) | top middle(-12) | top right(-11)
-#                                                  | left(-1)      | current(a0)     | right(1)
-#                                                  | bot left(11)  | bot mid(12)     | bot right(13)
-# Then add the value so add a1, a1, t0 so add 0 + 1 or 0 and repeat
 count_neighbors:
 li a1, 0
 lbu t0, -13(a0)
@@ -802,14 +802,30 @@ ret #returns the number of living cells surround the given cell in a0
 # Clears the next board, processes all visible cells with nested
 # loops, calls count_neighbors, and writes the complete next state.
 #
-# Arguments: a0 = current_board address, a1= next board adress
+# Arguments:
+#   a0 = address of the current 12 x 12 board
+#   a1 = address of the separate next 12 x 12 board
+#   Cells must contain 0 or 1, and both borders must be zero.
 #
 #
 # Returns:
+# No register return value.
+#   The next board contains the calculated generation.
 #
+# Modifies:
+# a0, a1, t0-t5
+#   Visible cells in the next board
+#   Uses s0-s4, ra, and sp but restores their original values.
 #
-# Modifies: a0-a1, ra, sp, s0-s4, t0-t5
-#
+# Stack frame:
+#   32 bytes
+#   0(sp)  = saved s0
+#   4(sp)  = saved s1
+#   8(sp)  = saved ra
+#   12(sp) = saved s2
+#   16(sp) = saved s3
+#   20(sp) = saved s4
+#   Bytes 24-31 are unused.
 #
 # ---------------------------------------------------------
 calculate_generation:
