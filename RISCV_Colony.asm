@@ -305,14 +305,14 @@ clear_board:
    # Stores zero into the first memory address
    sb zero, 0(t0)
  
-   # Advance the memory address by one byte
-   addi t0, t0, 1
+  # Advance the memory address by one byte
+  addi t0, t0, 1
 
-   # Update the counter
-   addi t1, t1, -1
+  # Update the counter
+  addi t1, t1, -1
 
-   # Loops until it reaches 0
-   bnez t1, clear_boards_loop
+  # Loops until it reaches 0
+  bnez t1, clear_boards_loop
 
  ret
 
@@ -340,46 +340,44 @@ load_test_pattern:
  #Clear colony - Receives board_a in a0 and board_b in a1
  call reset_colony
  sw a0, 8(sp)
-sw a1, 4(sp)
+ sw a1, 4(sp)
 
-#load base addres of the test pattern string
-la t0, test_pattern
+ #load base addres of the test pattern string
+ la t0, test_pattern
 
-li t1, 12 # t1 = total columns (12 per row)
-#li t2, 1  # t2 = value representing a live cell - 1
-
-
-#To decode - Think of string in 12 pairs of char, x (i), y (j), pairs
-while:
-lb t3, 0(t0)  # Load char for row (i) and check for null terminator
-beqz t3, done_loadPattern # Stop loop if hit null terminator = 0 (ASCII for null terminator)
-
-lb t4, 1(t0) # Load char for column (j) from next byte position
-
-#Convert ASCII chars of string into integers, subtract 48 ( char '0' = ASCII 48)
-addi a1, t3, -48 #row number
-addi a2, t4, -48 #column number
+ li t1, 12 # t1 = total columns (12 per row)
+ #li t2, 1  # t2 = value representing a live cell - 1
 
 
+ #To decode - Think of string in 12 pairs of char, x (i), y (j), pairs
+ while:
+  lb t3, 0(t0)  # Load char for row (i) and check for null terminator
+  beqz t3, done_loadPattern # Stop loop if hit null terminator = 0 (ASCII for null terminator)
 
-lw a0, 4(sp) #retrieve address of board_b
-sw t0, 0(sp) #store pattern in stack
-call place_cell # call place cell
+  lb t4, 1(t0) # Load char for column (j) from next byte position
 
+  #Convert ASCII chars of string into integers, subtract 48 ( char '0' = ASCII 48)
+  addi a1, t3, -48 #row number
+  addi a2, t4, -48 #column number
 
-lw t0, 0(sp) #retrieve pattern
-addi t0, t0, 2 #Update pointer to next pair
-j while
+  lw a0, 4(sp) #retrieve address of board_b
+  sw t0, 0(sp) #store pattern in stack
+  call place_cell # call place cell
 
-done_loadPattern:
-#Make board_b the current board (in a0), and board_a as next (in a1)
-lw a1, 8(sp) #a0 already contains board_b, just retrieve board_a from stack into a1
+  lw t0, 0(sp) #retrieve pattern
+  addi t0, t0, 2 #Update pointer to next pair
+  j while
 
-#Restire registers and Shrink stack
-lw ra, 12(sp)
-addi sp, sp, 16
+  done_loadPattern:
+  
+  #Make board_b the current board (in a0), and board_a as next (in a1)
+  lw a1, 8(sp) #a0 already contains board_b, just retrieve board_a from stack into a1
 
-ret
+  #Restire registers and Shrink stack
+  lw ra, 12(sp)
+  addi sp, sp, 16
+
+  ret
 
 # ---------------------------------------------------------
 # create_colony -
@@ -397,13 +395,13 @@ ret
 #
 # ---------------------------------------------------------
 create_colony:
-addi sp, sp, -16
-sw ra, 12(sp)
+ addi sp, sp, -16
+ sw ra, 12(sp)
 
-#Clear colony - Receives board_a in a0 and board_b in a1
-call reset_colony
-sw a0, 8(sp)
-sw a1, 4(sp)
+ #Clear colony - Receives board_a in a0 and board_b in a1
+ call reset_colony
+ sw a0, 8(sp)
+ sw a1, 4(sp)
 
 li t0, 12 #living cell limit
 li t1, 1 #living cell count
@@ -938,6 +936,7 @@ printNewline
 la a0, generationNumber
 li a7, 4
 ecall
+
 
 la a0, gen_count
 li a7, 1
