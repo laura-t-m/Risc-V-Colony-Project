@@ -671,13 +671,15 @@ ret
 # and the visible 10 x 10 portion of a board.
 #
 # Arguments:
-#
+# a0 = address of the current board
+# a1 = current generation number
+# a2 = current population
 #
 # Returns:
-#
+# nothing
 #
 # Modifies:
-#
+# a0, a7, t0, t1, t2, t3
 #
 # ---------------------------------------------------------
 display_board:
