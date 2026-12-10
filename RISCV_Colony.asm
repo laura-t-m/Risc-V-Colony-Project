@@ -4,11 +4,17 @@
  ecall
 .end_macro
 
-
 .macro printString (%label)
  la a0, %label     #Load address of string to display
  li a7, 4          #Request system call 4 (print string)
  ecall             #Perform the system call
+.end_macro
+
+.macro printInt(%label)
+ la t0, %label
+ lw a0, 0(t0)
+ li a7, 1
+ ecall
 .end_macro
 
 #constants
@@ -46,6 +52,8 @@ score_count: .word 0
 largest_pop_count: .word 0
 survival_bonus_awarded: .word 0
 population_count: .word 0
+colonyExtinct_msg: .asciz "Extinct"
+colonyAlive_msg: .asciz "Alive"
 currentPopulation: .asciz "Population: "
 largestPopulation: .asciz "Largest Population: "
 generationsCompleted: .asciz "Generations Completed: "
@@ -273,7 +281,6 @@ reset_colony:
  la t0, survival_bonus_awarded
  sw zero, 0(t0)
 
-
  lw ra, 12(sp)
  addi sp, sp, 16
 
@@ -285,7 +292,7 @@ reset_colony:
 # selects board_a as current, selects board_b as next
 # resets all statistics.
 #
-# Arguments:  a0 (board address)
+# Arguments:  a0 (board address - either board_a or board_b)
 #
 #
 # Returns: a0 (cleared board)
@@ -325,7 +332,7 @@ clear_board:
 #	none
 #
 # Returns:
-#	a0
+#	a0 = loaded pattern in board_a
 #
 # Modifies:
 #      a0, t0-t5, sp, ra
@@ -340,38 +347,39 @@ load_test_pattern:
  #Clear colony - Receives board_a in a0 and board_b in a1
  call reset_colony
  sw a0, 8(sp)
-sw a1, 4(sp)
+ sw a1, 4(sp)
 
 #load base addres of the test pattern string
-la t0, test_pattern
+ la t0, test_pattern
 
-li t1, 12 # t1 = total columns (12 per row)
+ li t1, 12 # t1 = total columns (12 per row)
 #li t2, 1  # t2 = value representing a live cell - 1
 
 
 #To decode - Think of string in 12 pairs of char, x (i), y (j), pairs
-while:
-lb t3, 0(t0)  # Load char for row (i) and check for null terminator
-beqz t3, done_loadPattern # Stop loop if hit null terminator = 0 (ASCII for null terminator)
+ while:
+  lb t3, 0(t0)  # Load char for row (i) and check for null terminator
+  beqz t3, done_loadPattern # Stop loop if hit null terminator = 0 (ASCII for null terminator)
 
-lb t4, 1(t0) # Load char for column (j) from next byte position
+  lb t4, 1(t0) # Load char for column (j) from next byte position
 
 #Convert ASCII chars of string into integers, subtract 48 ( char '0' = ASCII 48)
-addi a1, t3, -48 #row number
-addi a2, t4, -48 #column number
+  addi a1, t3, -48 #row number
+  addi a2, t4, -48 #column number
 
 
 
-lw a0, 4(sp) #retrieve address of board_b
-sw t0, 0(sp) #store pattern in stack
-call place_cell # call place cell
+  lw a0, 4(sp) #retrieve address of board_b
+  sw t0, 0(sp) #store pattern in stack
+  call place_cell # call place cell
 
 
-lw t0, 0(sp) #retrieve pattern
-addi t0, t0, 2 #Update pointer to next pair
-j while
+  lw t0, 0(sp) #retrieve pattern
+  addi t0, t0, 2 #Update pointer to next pair
+  j while
 
 done_loadPattern:
+
 #Make board_b the current board (in a0), and board_a as next (in a1)
 lw a1, 8(sp) #a0 already contains board_b, just retrieve board_a from stack into a1
 
@@ -561,108 +569,105 @@ occupied_position:
 #
 # ---------------------------------------------------------
 run_simulation:
-addi sp, sp, -16
-sw s2, 0(sp)
-sw ra, 4(sp)
-sw s0, 8(sp)
-sw s1, 12(sp)
-mv s1, a1
-mv s0, a0
+ addi sp, sp, -16
+ sw s2, 0(sp)
+ sw ra, 4(sp)
+ sw s0, 8(sp)
+ sw s1, 12(sp)
+ mv s1, a1
+ mv s0, a0
+
 simulation_prompt:
-la a0, generation_count_prompt
-li a7, 4
-ecall
-li a7, 5
-ecall
-li t0, 1
-blt a0, t0, simulation_input_invalid
-li t0, 100
-bgt a0, t0, simulation_input_invalid
-mv s2, a0
-j simulation_start
+ printString(generation_count_prompt)
+ li a7, 5
+ ecall
+ 
+ li t0, 1
+ blt a0, t0, simulation_input_invalid
+ li t0, 100
+ bgt a0, t0, simulation_input_invalid
+ mv s2, a0
+ j simulation_start
 
 simulation_input_invalid:
-la a0, invalid_prompt
-li a7, 4
-ecall
-j simulation_prompt
+ printString(invalid_prompt)
+ j simulation_prompt
 
 simulation_start:
-mv a0, s0
-call count_population
-la t0, population_count
-sw a0, 0(t0)
-la t0, largest_pop_count
-lw t1, 0(t0)
-ble a0, t1, simulation_initial_max_done
-sw a0, 0(t0)
+ mv a0, s0
+ call count_population
+ la t0, population_count
+ sw a0, 0(t0)
+ la t0, largest_pop_count
+ lw t1, 0(t0)
+ ble a0, t1, simulation_initial_max_done
+ sw a0, 0(t0)
 simulation_initial_max_done:
-beqz a0, simulation_dead
+ beqz a0, simulation_dead
 
 simulation_loop:
-mv a0, s0
-mv a1, s1
-call calculate_generation
-mv t0, s0
-mv s0, s1
-mv s1, t0
-mv a0, s0
-call count_population
-la t0, population_count
-sw a0, 0(t0)
-addi s2, s2, -1
-la t0, gen_count
-lw t1, 0(t0)
-addi t1, t1, 1
-sw t1, 0(t0)
-la t0, score_count
-lw t1, 0(t0)
-add t1, t1, a0
-sw t1, 0(t0)
-la t0, largest_pop_count
-lw t1, 0(t0)
-ble a0, t1, simulation_max_done
-sw a0, 0(t0)
+ mv a0, s0
+ mv a1, s1
+ call calculate_generation
+ mv t0, s0
+ mv s0, s1
+ mv s1, t0
+ mv a0, s0
+ call count_population
+ la t0, population_count
+ sw a0, 0(t0)
+ addi s2, s2, -1
+ la t0, gen_count
+ lw t1, 0(t0)
+ addi t1, t1, 1
+ sw t1, 0(t0)
+ la t0, score_count
+ lw t1, 0(t0)
+ add t1, t1, a0
+ sw t1, 0(t0)
+ la t0, largest_pop_count
+ lw t1, 0(t0)
+ ble a0, t1, simulation_max_done
+ sw a0, 0(t0)
 simulation_max_done:
-beqz a0, simulation_dead
-la t0, survival_bonus_awarded
-lw t1, 0(t0)
-bnez t1, simulation_bonus_done
-la t0, gen_count
-lw t1, 0(t0)
-li t2, 20
-blt t1, t2, simulation_bonus_done
-la t0, score_count
-lw t1, 0(t0)
-addi t1, t1, 100
-sw t1, 0(t0)
-la t0, survival_bonus_awarded
-li t1, 1
-sw t1, 0(t0)
+ beqz a0, simulation_dead
+ la t0, survival_bonus_awarded
+ lw t1, 0(t0)
+ bnez t1, simulation_bonus_done
+ la t0, gen_count
+ lw t1, 0(t0)
+ li t2, 20
+ blt t1, t2, simulation_bonus_done
+ la t0, score_count
+ lw t1, 0(t0)
+ addi t1, t1, 100
+ sw t1, 0(t0)
+ la t0, survival_bonus_awarded
+ li t1, 1
+ sw t1, 0(t0)
 simulation_bonus_done:
-bnez s2, simulation_loop
-j simulation_finished
+ bnez s2, simulation_loop
+ j simulation_finished
 
 simulation_dead:
-la a0, simulation_extinct_msg
-li a7, 4
-ecall
+ printString(simulation_extinct_msg)
 
 simulation_finished:
-mv a0, s0
-call count_population
-mv a2, a0
-mv a0, s0
-la t0, gen_count
-lw a1, 0(t0)
-call display_board
-mv a0, s0
-mv a1, s1
-lw s2, 0(sp)
-lw ra, 4(sp)
-lw s0, 8(sp)
-lw s1, 12(sp)
-addi sp, sp, 16
+ mv a0, s0
+ call count_population
+ mv a2, a0
+ mv a0, s0
+ la t0, gen_count
+ lw a1, 0(t0)
+ call display_board
+ mv a0, s0
+ mv a1, s1
+ lw s2, 0(sp)
+ lw ra, 4(sp)
+ lw s0, 8(sp)
+ lw s1, 12(sp)
+ addi sp, sp, 16
+ 
 ret
 
 # ---------------------------------------------------------
@@ -685,26 +690,21 @@ ret
 display_board:
 	# I need to move the memory address into t0 so I can use a0 in environment calls
 	mv t0, a0
-
+	
+	printNewline
+	
 	# Generation header
-	la a0, generationNumber
-	li a7, 4
-	ecall
-
+	printString(generationNumber)
 	# Generation value
 	mv a0, a1
 	li a7, 1
 	ecall
 
 	# Newline
-	li a0, 0x0A
-	li a7, 11
-	ecall
+	printNewline	
 
 	# Population header
-	la a0, currentPopulation
-	li a7, 4
-	ecall
+	printString(currentPopulation)
 
 	# Population value
 	mv a0, a2
@@ -762,13 +762,13 @@ next_cell:
 # Counts the eight living cells surrounding one visible cell.
 # The invisible border makes all eight byte addresses valid.
 #
-# Arguments:
+# Arguments: a0 = address of current board
 #
 #
-# Returns:
+# Returns:  a0 = number of living cells surround the given cell
 #
 #
-# Modifies:
+# Modifies: a0-a1, t0
 #
 #
 # ---------------------------------------------------------
@@ -802,17 +802,18 @@ ret #returns the number of living cells surround the given cell in a0
 # Clears the next board, processes all visible cells with nested
 # loops, calls count_neighbors, and writes the complete next state.
 #
-# Arguments:
+# Arguments: a0 = current_board address, a1= next board adress
 #
 #
 # Returns:
 #
 #
-# Modifies:
+# Modifies: a0-a1, ra, sp, s0-s4, t0-t5
 #
 #
 # ---------------------------------------------------------
 calculate_generation:
+
 #save on stack 32 bytes and then save s0-s4 and ra
 addi sp, sp, -32
 sw s0, 0(sp)
@@ -926,79 +927,66 @@ ret
 #
 # Modifies: a0, a7,
 #
-#-
+#--------------------------------------------------------
 display_statistics:
 
 printNewline
 
-la a0, statistics_prompt
-li a7,4
-ecall
+printString(statistics_prompt)
 
 printNewline
 
-la a0, generationNumber
-li a7, 4
-ecall
+printString(generationNumber)
+
+printInt(gen_count)
+
+
+printNewline
+
+printString(currentPopulation)
+
+printInt(population_count)
+
+printNewline
+
+printString(largestPopulation)
+
+printInt(largest_pop_count)
+
+printNewline
+
+printString(generationsCompleted)
 
 la t0, gen_count
 lw a0, 0(t0)
-li a7, 1
-ecall
+beqz a0, noGenerations_completed
+ addi a0, a0, -1
+ 
+noGenerations_completed:
+ li a7, 1
+ ecall
 
 printNewline
 
-la a0, currentPopulation
-li a7, 4
-ecall
+printString(currentScore)
+
+printInt(score_count)
+
+printNewline
+
+printString(colonyStatus)
 
 la t0, population_count
 lw a0, 0(t0)
-li a7, 1
-ecall
+beqz a0, colony_extinct
+ colony_alive:
+  printString(colonyAlive_msg)
+  j statiscDisplay_done
 
-printNewline
+ colony_extinct:
+  printString(colonyExtinct_msg)
 
-la a0, largestPopulation
-li a7, 4
-ecall
-
-la t0, largest_pop_count
-lw a0, 0(t0)
-li a7, 1
-ecall
-
-printNewline
-
-la a0, generationsCompleted
-li a7, 4
-ecall
-
-#la a0,
-#li a7, 1
-#ecall
-
-printNewline
-
-la a0, currentScore
-li a7, 4
-ecall
-
-la t0, score_count
-lw a0, 0(t0)
-li a7, 1
-ecall
-
-printNewline
-
-la a0, colonyStatus
-li a7, 4
-ecall
-
-#la a0,
-#li a7, 4
-#ecall
-
+statiscDisplay_done:
 printNewline
 
 ret
